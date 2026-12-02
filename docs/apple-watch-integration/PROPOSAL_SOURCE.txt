@@ -1,0 +1,458 @@
+# AirCursor — Apple Watch Integration
+
+**Project proposal and development plan**
+
+| Field | Detail |
+|---|---|
+| Project | AirCursor — Apple Watch Integration |
+| Status | Proposed |
+| Version | 0.1 |
+| Date | 2 December 2026 |
+| Project type | Open-source feature contribution |
+| Original repository | https://github.com/m-afham/AirCursor |
+| Primary platforms | macOS and watchOS |
+| Development language | Swift |
+| Existing build system | Swift Package Manager |
+
+---
+
+## 1. Project overview
+
+This proposal outlines an extension to AirCursor that introduces Apple Watch as an additional input device for macOS.
+
+AirCursor currently uses head-tracking sensors in compatible headphones to control the Mac pointer. This project proposes extending that interaction model by using Apple Watch gestures and controls to trigger mouse actions.
+
+The intended experience is to combine two independent input methods:
+
+- **AirPods:** Continue controlling pointer positioning through head movement.
+- **Apple Watch:** Provide deliberate mouse interactions, including clicking, right-clicking, scrolling and dragging.
+
+The objective is to make hands-free computer interaction more practical, configurable and accessible without disrupting the existing AirCursor experience.
+
+This is a proposed contribution to the original AirCursor project. It is not an official feature or an approved upstream change.
+
+## 2. Motivation
+
+AirCursor already provides an alternative method of controlling a computer pointer without using a traditional mouse.
+
+However, relying on head movements for both pointer positioning and mouse interactions can introduce limitations. Hover-click functionality can trigger unintentionally when the pointer rests over an interactive element.
+
+An Apple Watch provides an opportunity to separate these responsibilities.
+
+The Watch would act as a deliberate interaction controller, allowing the user to position the pointer with their head and perform mouse actions using their wrist.
+
+This could improve control, reduce unintended interactions and provide a more flexible experience.
+
+## 3. Product objectives
+
+The proposed integration should:
+
+1. Preserve all existing AirCursor functionality.
+2. Allow AirPods to control pointer positioning independently.
+3. Introduce Apple Watch as an additional input device.
+4. Support deliberate activation and deactivation of Watch controls.
+5. Provide configurable Watch gestures and mouse actions.
+6. Prevent accidental clicks and unintended dragging.
+7. Handle disconnection and application failures safely.
+8. Retain hover-click as an optional feature.
+9. Follow native Apple interface conventions.
+10. Maintain compatibility with the original project's architecture wherever practical.
+
+## 4. Proposed functionality
+
+### 4.1 Apple Watch controls
+
+The Watch companion should provide a simple home screen with:
+
+- Connection status.
+- Activation status.
+- Activate and Deactivate controls.
+- Access to gesture configuration.
+- Clear feedback when an action is recognised.
+
+The interface should use a hybrid approach: a straightforward control screen, with a separate configuration screen for customising gestures.
+
+### 4.2 Proposed interaction mapping
+
+| Watch interaction | Proposed mouse action |
+|---|---|
+| Single configured gesture | Left-click |
+| Double configured gesture | Right-click |
+| Alternative gesture | Double-click |
+| Wrist movement or configured gesture | Scroll |
+| Hold or dedicated gesture | Toggle dragging |
+| Activate button | Enable Watch input |
+| Deactivate button | Lock Watch input |
+
+These mappings are provisional. Their final implementation depends on the reliability and capabilities of the available Apple Watch sensors and interaction APIs.
+
+The user should be able to customise supported mappings.
+
+### 4.3 Activation and deactivation
+
+Watch input must be locked by default.
+
+The user must explicitly activate Watch controls before gestures can generate mouse actions.
+
+When deactivated, incoming Watch gestures must be ignored.
+
+The activation state should be clearly visible on the Watch and, where practical, in the Mac application.
+
+A gesture-based activation sequence may be investigated as an optional feature, but it should not replace the explicit activation control.
+
+### 4.4 Hover-click
+
+Existing AirCursor hover-click functionality should remain available.
+
+The integration should allow users to configure hover-click independently of Watch controls.
+
+Where practical, the interface should make it easy to disable hover-click when using Watch-first interaction.
+
+The existing default behaviour should not be changed without considering the impact on existing AirCursor users.
+
+## 5. Safety and reliability requirements
+
+Safety is a core design requirement, not an optional enhancement.
+
+The following behaviours are required:
+
+- Watch controls start locked.
+- Deactivation immediately prevents further Watch actions.
+- Connection loss automatically locks Watch input.
+- Application shutdown releases any held mouse buttons.
+- A disconnected Watch must not leave the Mac dragging.
+- Reconnection must not automatically reactivate Watch controls.
+- No queued mouse commands should execute unexpectedly after reconnection.
+- Invalid or stale commands must be rejected.
+- AirPods pointer tracking must remain independent of Watch activation.
+- A clear emergency release mechanism should be available.
+
+The system must never leave a mouse button held down following a disconnection, application crash or failed interaction.
+
+## 6. Technical architecture
+
+### Existing application
+
+The original AirCursor application is a Swift-based macOS menu-bar application using SwiftUI and Swift Package Manager.
+
+The existing architecture includes:
+
+- `AppController.swift` — application-level coordination and action handling.
+- `EventSynthesizer.swift` — synthetic mouse, keyboard and scroll events.
+- `AirCursorCore/Actions.swift` — available pointer actions.
+- `AirCursorCore/Settings.swift` — persistent application settings.
+- `AirCursorApp.swift` — application entry point.
+
+The existing implementation should be preserved wherever possible.
+
+### Proposed components
+
+**Watch companion application**
+
+Responsible for:
+- User activation and deactivation.
+- Gesture recognition.
+- Gesture configuration.
+- Sending validated interaction commands.
+- Displaying connection and activation feedback.
+
+**Communication layer**
+
+Responsible for:
+- Establishing communication between devices.
+- Handling connection state.
+- Validating messages.
+- Rejecting stale or invalid commands.
+- Avoiding delayed execution of mouse actions.
+
+**Mac-side Watch input controller**
+
+Responsible for:
+- Receiving Watch commands.
+- Managing activation state.
+- Validating incoming actions.
+- Handling connection loss.
+- Triggering emergency release when required.
+
+**Existing AppController**
+
+Receives validated Watch actions through a dedicated input pathway.
+
+The existing AirPods gesture pathway must remain unaffected.
+
+**Existing EventSynthesizer**
+
+Continues to perform mouse clicks, dragging, scrolling and other supported system interactions.
+
+### Communication feasibility investigation
+
+The communication mechanism has not yet been selected.
+
+Options to investigate include:
+
+1. Direct Bluetooth Low Energy communication between Apple Watch and Mac.
+2. An iPhone companion application using WatchConnectivity as a relay.
+3. A local network-based communication service.
+
+The investigation must establish platform support, connection reliability, background execution behaviour, latency, battery consumption and implementation complexity.
+
+No communication architecture should be treated as approved until it has been tested on physical hardware.
+
+## 7. Interface and design direction
+
+### Mac application
+
+The Mac interface should follow native macOS design conventions.
+
+The objective is to improve the existing application's usability without turning a lightweight menu-bar utility into an unnecessarily complex dashboard.
+
+Proposed improvements:
+- Clearer device connection indicators.
+- Better organisation of settings.
+- More intuitive gesture configuration.
+- Improved visual hierarchy.
+- Consistent spacing and typography.
+- Clearer activation and tracking states.
+- Better presentation of optional hover-click settings.
+
+The existing menu-bar functionality should remain accessible.
+
+### Apple Watch application
+
+The Watch interface should follow a hybrid approach.
+
+**Home screen**
+- Connection status.
+- Large Activate/Deactivate control.
+- Current activation state.
+- Access to gesture settings.
+
+**Gesture settings**
+- Supported gesture mappings.
+- Mouse action assignments.
+- Gesture feedback preferences.
+- Optional advanced activation settings.
+
+Controls should be large, easy to understand and suitable for interaction on a small display.
+
+### Visual identity
+
+The proposed design language is inspired by professional technical documentation and engineering illustrations.
+
+Visual characteristics:
+- Warm ivory backgrounds.
+- Deep navy typography.
+- Teal highlights for active states.
+- Muted amber for interaction details.
+- Isometric or elevated technical illustrations.
+- Accurate device proportions.
+- Fine connector lines and explanatory annotations.
+- Restrained shadows and grid details.
+
+The supplied technical illustration is the visual reference for explanatory diagrams.
+
+Mobbin and ScreensDesign will be used to research interface patterns, onboarding flows, device connection screens and settings layouts.
+
+Apple Human Interface Guidelines will remain the primary reference for platform-specific design decisions.
+
+The project should use original, editable design assets. Reference screenshots must not be copied into the final product or presented as original designs.
+
+## 8. Proposed documentation and visual assets
+
+The project should include:
+
+| Asset | Purpose |
+|---|---|
+| System overview | Explain how AirPods, Watch and Mac work together |
+| Gesture interaction diagram | Explain how Watch movement becomes mouse actions |
+| Communication architecture | Document the selected device communication method |
+| Safety-state diagram | Explain locked, active, disconnected and emergency states |
+| Mac interface concepts | Show the redesigned menu-bar and settings experience |
+| Watch interface concepts | Show the home screen and gesture configuration |
+
+Visual assets should be technically accurate and editable.
+
+Preferred tools include Figma for interface design and Blender or vector illustration software for technical diagrams.
+
+Generated imagery should not be used as a substitute for accurate engineering diagrams or genuine application screenshots.
+
+## 9. Development roadmap
+
+### Phase 1 — Discovery and feasibility
+
+- Review the original AirCursor codebase.
+- Document existing application architecture.
+- Investigate Apple Watch sensor capabilities.
+- Evaluate communication options.
+- Identify platform and background execution constraints.
+- Define the safety requirements.
+
+**Deliverable:** Technical feasibility report and architecture recommendation.
+
+### Phase 2 — Product and interface design
+
+- Research Mobbin and ScreensDesign.
+- Review Apple's Human Interface Guidelines.
+- Establish the visual design system.
+- Produce Mac interface concepts.
+- Produce Apple Watch interface concepts.
+- Create the system and interaction diagrams.
+
+**Deliverable:** Reviewed design brief and visual assets.
+
+### Phase 3 — Mac-side prototype
+
+- Introduce a dedicated Watch input controller.
+- Implement activation and deactivation.
+- Introduce command validation.
+- Handle connection loss.
+- Implement emergency mouse-button release.
+- Write automated tests.
+
+**Deliverable:** Independently testable Mac-side input controller.
+
+### Phase 4 — Apple Watch companion
+
+- Establish the Watch application target.
+- Implement the home screen.
+- Implement supported gestures.
+- Implement configurable action mappings.
+- Integrate the selected communication mechanism.
+- Display activation and connection status.
+
+**Deliverable:** Functional Watch companion prototype.
+
+### Phase 5 — Integration and validation
+
+- Integrate Watch actions into AirCursor.
+- Test clicking, right-clicking, scrolling and dragging.
+- Verify disconnection behaviour.
+- Test application shutdown and reconnection.
+- Verify AirPods functionality remains unaffected.
+- Evaluate latency and battery consumption.
+
+**Deliverable:** Integrated and tested prototype.
+
+### Phase 6 — Documentation and contribution
+
+- Finalise technical documentation.
+- Prepare installation and setup instructions.
+- Record known limitations.
+- Produce demonstration material.
+- Review contribution requirements.
+- Prepare an upstream pull request.
+
+**Deliverable:** Documented contribution ready for review.
+
+## 10. Repository documentation structure
+
+The proposed documentation structure is:
+
+```text
+AirCursor/
+│
+├── README.md
+├── AGENTS.md
+│
+├── docs/
+│   ├── apple-watch-integration/
+│   │   ├── README.md
+│   │   ├── PRODUCT_REQUIREMENTS.md
+│   │   ├── TECHNICAL_ARCHITECTURE.md
+│   │   ├── DESIGN_BRIEF.md
+│   │   ├── SAFETY_MODEL.md
+│   │   ├── FEASIBILITY_REPORT.md
+│   │   │
+│   │   └── images/
+│   │       ├── system-overview.png
+│   │       ├── gesture-controls.png
+│   │       ├── communication-flow.png
+│   │       ├── safety-states.png
+│   │       └── interface-concepts.png
+│   │
+│   └── existing-documentation/
+│
+└── Sources/
+    └── existing-application/
+```
+
+Existing source directories should not be renamed or reorganised simply to accommodate this proposal.
+
+## 11. GitHub Project management
+
+**Project name:** AirCursor — Apple Watch Integration
+
+**Description:**
+
+A proposed open-source contribution extending AirCursor with Apple Watch gesture controls, improved native macOS interface design and a safety-focused interaction system.
+
+Recommended project views:
+
+1. **Backlog:** All proposed tasks and ideas.
+2. **Development board:** Todo, In Progress, Review and Done.
+3. **Roadmap:** Project milestones and delivery phases.
+4. **Research and design:** Technical investigations, references and interface work.
+
+Recommended custom fields:
+
+| Field | Values |
+|---|---|
+| Priority | Critical, High, Medium, Low |
+| Workstream | Engineering, Design, Research, Documentation, Testing |
+| Phase | Discovery, Prototype, Implementation, Validation, Release |
+| Effort | Small, Medium, Large |
+
+Project issues should be linked to the original AirCursor repository.
+
+## 12. Development principles
+
+The following principles will guide implementation:
+
+- Preserve existing AirCursor functionality.
+- Prefer small, reviewable changes.
+- Avoid unnecessary dependencies.
+- Keep the existing Swift Package Manager workflow where practical.
+- Maintain automated test coverage.
+- Document technical decisions.
+- Verify platform capabilities before implementation.
+- Prioritise safe failure behaviour.
+- Do not introduce untested communication assumptions.
+- Keep design and engineering documentation consistent.
+
+The existing test suite should remain a regression baseline. Changes should not be considered complete merely because the application compiles.
+
+## 13. Open questions
+
+The following decisions remain outstanding:
+
+1. Can direct Bluetooth LE provide sufficiently reliable Watch-to-Mac communication?
+2. Is an iPhone relay necessary?
+3. Which Watch gestures can be detected reliably across supported hardware?
+4. Which interactions require the Watch app to remain active in the foreground?
+5. What is the expected battery impact?
+6. Which communication and activation states should be visible in the Mac menu-bar interface?
+7. What changes would the original AirCursor maintainer consider acceptable?
+
+These questions should be resolved through research and prototyping rather than assumptions.
+
+## 14. Definition of success
+
+The proposed contribution will be considered successful when:
+
+- The Watch can reliably control supported mouse interactions.
+- AirPods continue to control pointer positioning.
+- Watch input is locked until explicitly activated.
+- Connection loss automatically locks Watch controls.
+- No mouse button remains held following an unexpected failure.
+- Gesture mappings are configurable.
+- Hover-click remains optional.
+- The Mac and Watch interfaces are intuitive and consistent with Apple design conventions.
+- Existing AirCursor functionality and tests remain intact.
+- The implementation is sufficiently documented for upstream review.
+
+---
+
+**Project status:** Proposed — planning and feasibility stage.
+
+**Next action:** Establish the documentation foundation, review the technical architecture and prepare the GitHub Project before beginning implementation.
+
